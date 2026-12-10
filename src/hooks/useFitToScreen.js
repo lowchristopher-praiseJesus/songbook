@@ -58,7 +58,17 @@ export function useFitToScreen({ enabled, containerRef, bodyRef, lyricsOnly, son
     return availableHeight > 0 ? availableHeight : null
   }
 
+  // The lyrics body sits inside SongList's horizontally padded (`px-4`)
+  // wrapper, so its content box is narrower than the scroll container. The
+  // paginated page is sized to exactly this width, so measuring the container
+  // instead made the page overhang the right edge by the padding and the
+  // container's overflow-x:hidden clipped the third column's last characters.
+  // bodyRef is a plain block div, so its clientWidth is that content width
+  // regardless of how wide its contents are. Fall back to the container only
+  // if the body has no width yet.
   function getAvailableWidth() {
+    const bodyWidth = bodyRef?.current?.clientWidth
+    if (bodyWidth > 0) return bodyWidth
     const container = containerRef?.current
     if (!container) return null
     const width = container.clientWidth

@@ -175,6 +175,29 @@ describe('useFitToScreen', () => {
     expect(result.current.totalPages).toBe(3) // ceil(7 / 3)
   })
 
+  // The lyrics body sits inside SongList's `px-4` wrapper, so it is 32px
+  // narrower than the scroll container. Sizing the 3-column page from the
+  // container's width made the page overhang the right edge by 16px, and the
+  // container's overflow-x:hidden cut the last 1-2 characters off the third
+  // column on phones. The page must be sized from the body's own width.
+  it('sizes paginated columns from the body width, not the wider container', () => {
+    const containerRef = makeContainerRef(400, 900)
+    const bodyRef = { current: { clientWidth: 868, getBoundingClientRect: () => ({ top: 80 }) } }
+
+    const { result, rerender } = renderHook(
+      ({ enabled }) =>
+        useFitToScreen({ enabled, containerRef, bodyRef, lyricsOnly: false, minFontSize: 20 }),
+      { initialProps: { enabled: false } }
+    )
+
+    result.current.shadowRef.current = makePaginatingShadowEl({ totalColumns: 7 })
+    act(() => rerender({ enabled: true }))
+
+    expect(result.current.paginated).toBe(true)
+    // (868 - 2 gaps * 32) / 3 = 268 → page width 3*268 + 2*32 = 868
+    expect(result.current.pageColWidth).toBe(268)
+  })
+
   // SongBody's paginated branch wraps the fixed-height column flow in a `py-4`
   // div (16px top + 16px bottom). The flow box therefore starts 16px below the
   // bodyRef top that getAvailableHeight measures from, so a flow as tall as the
