@@ -89,7 +89,8 @@ export function MainContent({ onAddToast, lyricsOnly = false, hideChordDiagram =
   const setTitleReservePx = useMaximizeSettingsStore(s => s.setTitleReservePx)
   const maximizeControlsRef = useRef(null)
   const fontControlsRef = useRef(null)
-  const [bottomReservePx, setBottomReservePx] = useState(0)
+  const bottomReservePx = useMaximizeSettingsStore(s => s.bottomReservePx)
+  const setBottomReservePx = useMaximizeSettingsStore(s => s.setBottomReservePx)
   // Rendered once, here, rather than inside SongHeader: SongHeader's subtree
   // gets unmounted when entering Maximize mode (isFit) or is simply covered
   // by an overlay in Performance mode, so a player owned by it would stop
@@ -137,7 +138,7 @@ export function MainContent({ onAddToast, lyricsOnly = false, hideChordDiagram =
     const observer = new ResizeObserver(measure)
     observer.observe(el)
     return () => observer.disconnect()
-  }, [isFit, activeSongId, setTitleReservePx])
+  }, [isFit, activeSongId, setTitleReservePx, setBottomReservePx])
 
   // Expose the minimized bar's height as a CSS variable on the root so the
   // lyrics scroll area (in SongList) can reserve bottom padding and keep the

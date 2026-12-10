@@ -3,6 +3,7 @@ import { SongBody } from '../SongList/SongBody'
 import { AnnotationLayer } from './AnnotationLayer'
 import { SongTitleBlock } from '../SongList/SongTitleBlock'
 import { useAnnotationStore } from '../../store/annotationStore'
+import { useMaximizeSettingsStore } from '../../store/maximizeSettingsStore'
 
 function clampPan(pan, scale, baseline, container) {
   if (!container) return pan
@@ -57,6 +58,9 @@ export function AnnotatedMaximizeView({
   const outerRef = useRef(null)
   const [fitScale, setFitScale] = useState(1)
   const [availableHeight, setAvailableHeight] = useState(0)
+  // Room kept clear at the bottom for the zoom buttons floating there on
+  // phones (see MainContent), so the scaled page fits above them.
+  const bottomReservePx = useMaximizeSettingsStore(s => s.bottomReservePx)
   const liveWrapperRef = useRef(null)
   const [liveMinHeight, setLiveMinHeight] = useState(0)
 
@@ -106,7 +110,7 @@ export function AnnotatedMaximizeView({
       const containerRect = container.getBoundingClientRect()
       const outerRect = outer.getBoundingClientRect()
       const outerTopInContainer = outerRect.top - containerRect.top + container.scrollTop
-      const height = Math.max(0, container.clientHeight - outerTopInContainer)
+      const height = Math.max(0, container.clientHeight - outerTopInContainer - bottomReservePx)
       setAvailableHeight(height)
       const scale = Math.min(outer.clientWidth / baseline.width, height / baseline.height)
       setFitScale(scale > 0 && isFinite(scale) ? scale : 1)
@@ -122,7 +126,7 @@ export function AnnotatedMaximizeView({
       cancelAnimationFrame(rafId)
       if (observer) observer.disconnect()
     }
-  }, [baseline, containerRef])
+  }, [baseline, containerRef, bottomReservePx])
 
   // Before any ink exists on a non-paginated song, stretch the live wrapper's
   // min-height to reach the bottom of the scrollable container — otherwise

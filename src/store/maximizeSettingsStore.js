@@ -43,4 +43,14 @@ export const useMaximizeSettingsStore = create((set, get) => ({
   setTitleReservePx(value) {
     set({ titleReservePx: Math.max(0, Number(value) || 0) })
   },
+
+  // Height (px) to keep clear below the lyrics for the font-size / zoom
+  // buttons, which float in the bottom-right corner on phones. Measured live
+  // by MainContent (not persisted); read by useFitToScreen (via MainContent)
+  // and by the frozen annotated view, which fits its scaled page above it.
+  bottomReservePx: 0,
+
+  setBottomReservePx(value) {
+    set({ bottomReservePx: Math.max(0, Number(value) || 0) })
+  },
 }))

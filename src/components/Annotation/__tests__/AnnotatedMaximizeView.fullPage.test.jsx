@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { AnnotatedMaximizeView } from '../AnnotatedMaximizeView'
 import { useAnnotationStore } from '../../../store/annotationStore'
+import { useMaximizeSettingsStore } from '../../../store/maximizeSettingsStore'
 
 const sections = [
   { label: 'Verse', lines: [{ type: 'lyric', content: 'Hello world', chords: [] }] },
@@ -185,6 +186,30 @@ describe('AnnotatedMaximizeView full-page canvas (frozen/post-annotation branch)
     )
     const scaledBox = container.querySelector('canvas').closest('div[style*="scale"]')
     expect(scaledBox.style.getPropertyValue('--max-title-reserve')).toBe(expected)
+  })
+
+  // On phones the zoom buttons float in the bottom-right corner; the frozen
+  // page must be scaled to fit above them, not run underneath.
+  it('fits the frozen page above the bottom reserve for the phone zoom buttons', () => {
+    useMaximizeSettingsStore.setState({ bottomReservePx: 60 })
+    useAnnotationStore.setState({
+      baseline: { fontSize: 20, columns: 2, width: 800, height: 500, paginated: false },
+      annotateMode: false,
+      userZoom: 1,
+      pan: { x: 0, y: 0 },
+    })
+    const { container } = render(
+      <AnnotatedMaximizeView
+        sections={sections}
+        fontSize={16}
+        lyricsOnly={false}
+        annotationsVisible={true}
+        containerRef={{ current: mockContainer(500) }}
+        title="Amazing Grace"
+      />
+    )
+    expect(container.firstChild.style.height).toBe('440px')
+    useMaximizeSettingsStore.setState({ bottomReservePx: 0 })
   })
 
   it('does not render a title for a paginated frozen baseline (unchanged)', () => {
