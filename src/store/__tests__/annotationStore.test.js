@@ -183,6 +183,11 @@ describe('captureBaseline — song note layout', () => {
     useAnnotationStore.getState().captureBaseline({ fontSize: 16, columns: 1, width: 600, height: 900, showSongNote: true })
     expect(useAnnotationStore.getState().baseline.showSongNote).toBe(true)
   })
+
+  it('records the title space reserved for the Maximize controls when ink was first drawn', () => {
+    useAnnotationStore.getState().captureBaseline({ fontSize: 16, columns: 1, width: 600, height: 900, titleReservePx: 132 })
+    expect(useAnnotationStore.getState().baseline.titleReservePx).toBe(132)
+  })
 })
 
 describe('highlighter', () => {

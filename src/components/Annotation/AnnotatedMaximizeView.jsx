@@ -275,6 +275,9 @@ export function AnnotatedMaximizeView({
           transform: `translate(${pan.x}px, ${pan.y}px) scale(${scale})`,
           transformOrigin: 'top left',
           '--fit-fs': `${baseline.fontSize}px`,
+          // Lay the title out with the reserve it had when the ink was drawn,
+          // not today's control width (0 for baselines from before it existed).
+          '--max-title-reserve': `${baseline.titleReservePx ?? 0}px`,
           cursor: !annotateMode && userZoom > 1 ? 'grab' : 'default',
         }}
       >

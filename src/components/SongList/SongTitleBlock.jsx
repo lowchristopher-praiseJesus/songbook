@@ -22,7 +22,11 @@ export function SongTitleBlock({ title, songKey, keyIndex, isMinor, delta = 0, t
     <div className="mb-4">
       <h1
         className="font-bold leading-tight"
-        style={{ fontFamily: 'var(--title-font)', fontSize: 'var(--title-size)', color: 'var(--title-color-active)' }}
+        // --max-title-reserve: room for the control buttons floating over
+        // Maximize mode's top-right corner (set by MainContent, or from the
+        // annotation baseline in a frozen view), so a long title wraps
+        // instead of running underneath them.
+        style={{ fontFamily: 'var(--title-font)', fontSize: 'var(--title-size)', color: 'var(--title-color-active)', paddingRight: 'var(--max-title-reserve, 0px)' }}
       >{title}</h1>
       {(key || hasTempo) && (
         <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">

@@ -33,4 +33,14 @@ export const useMaximizeSettingsStore = create((set, get) => ({
   toggleShowSongNote() {
     get().setShowSongNote(!get().showSongNote)
   },
+
+  // Width (px) the title must keep clear on its right for the control buttons
+  // floating over Maximize mode's top-right corner. Measured live by
+  // MainContent (not persisted); snapshotted into an annotation baseline so a
+  // frozen view lays the title out exactly as it was when ink was drawn.
+  titleReservePx: 0,
+
+  setTitleReservePx(value) {
+    set({ titleReservePx: Math.max(0, Number(value) || 0) })
+  },
 }))

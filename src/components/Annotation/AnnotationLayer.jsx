@@ -184,6 +184,8 @@ export function AnnotationLayer({ active, fitFontSize, fitColumns, paginated, to
         availableHeight: fitAvailableHeight,
         // Title-block layout the ink is drawn against (see SongList).
         showSongNote: useMaximizeSettingsStore.getState().showSongNote,
+        // Room the title keeps clear for the Maximize controls (see MainContent).
+        titleReservePx: useMaximizeSettingsStore.getState().titleReservePx,
       })
     }
   }

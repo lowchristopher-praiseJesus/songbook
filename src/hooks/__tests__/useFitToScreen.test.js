@@ -198,6 +198,25 @@ describe('useFitToScreen', () => {
     expect(result.current.pageColWidth).toBe(268)
   })
 
+  // On phones the font-size buttons float in the bottom-right corner; the
+  // lyrics must stop above them instead of running underneath.
+  it('keeps bottomReservePx clear at the bottom of the paginated flow', () => {
+    const containerRef = makeContainerRef(400) // body top 80 → 320px available
+    const bodyRef = makeBodyRef(80)
+
+    const { result, rerender } = renderHook(
+      ({ enabled }) =>
+        useFitToScreen({ enabled, containerRef, bodyRef, lyricsOnly: false, minFontSize: 20, bottomReservePx: 60 }),
+      { initialProps: { enabled: false } }
+    )
+
+    result.current.shadowRef.current = makePaginatingShadowEl({ totalColumns: 7 })
+    act(() => rerender({ enabled: true }))
+
+    // 320 - 60 reserve - 32 py-4 padding
+    expect(result.current.fitAvailableHeight).toBe(228)
+  })
+
   // SongBody's paginated branch wraps the fixed-height column flow in a `py-4`
   // div (16px top + 16px bottom). The flow box therefore starts 16px below the
   // bodyRef top that getAvailableHeight measures from, so a flow as tall as the

@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { render, fireEvent } from '@testing-library/react'
 import { AnnotationLayer } from '../AnnotationLayer'
 import { useAnnotationStore } from '../../../store/annotationStore'
+import { useMaximizeSettingsStore } from '../../../store/maximizeSettingsStore'
 
 // perfect-freehand's getStroke needs real point geometry to produce an
 // outline; a single point is enough to exercise onPointerUp's baseline
@@ -74,5 +75,20 @@ describe('AnnotationLayer captureBaseline box size', () => {
     const baseline = useAnnotationStore.getState().baseline
     expect(baseline.width).toBe(600)
     expect(baseline.height).toBe(500)
+  })
+
+  // The title wraps around the Maximize controls by the reserved width; the
+  // frozen view must re-render it with the same reserve or the ink drifts.
+  it('snapshots the current title reserve into the baseline', () => {
+    Object.defineProperty(HTMLCanvasElement.prototype, 'clientWidth', { configurable: true, value: 600 })
+    Object.defineProperty(HTMLCanvasElement.prototype, 'clientHeight', { configurable: true, value: 500 })
+    useMaximizeSettingsStore.setState({ titleReservePx: 132 })
+
+    const { container } = render(
+      <AnnotationLayer active fitFontSize={20} fitColumns={2} paginated={false} />
+    )
+    drawOneStroke(container.querySelector('canvas'))
+
+    expect(useAnnotationStore.getState().baseline.titleReservePx).toBe(132)
   })
 })

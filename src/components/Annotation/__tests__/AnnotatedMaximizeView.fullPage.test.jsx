@@ -160,6 +160,33 @@ describe('AnnotatedMaximizeView full-page canvas (frozen/post-annotation branch)
     expect(scaledBox.contains(screen.getByRole('heading', { name: 'Amazing Grace' }))).toBe(true)
   })
 
+  // The frozen box must lay the title out exactly as it was when the ink was
+  // drawn — with the title reserve recorded in the baseline, not today's —
+  // and baselines captured before the reserve existed get none.
+  it.each([
+    [{ titleReservePx: 132 }, '132px'],
+    [{}, '0px'],
+  ])('lays the frozen title out with the baseline\'s own title reserve (%o)', (extra, expected) => {
+    useAnnotationStore.setState({
+      baseline: { fontSize: 20, columns: 2, width: 800, height: 500, paginated: false, ...extra },
+      annotateMode: false,
+      userZoom: 1,
+      pan: { x: 0, y: 0 },
+    })
+    const { container } = render(
+      <AnnotatedMaximizeView
+        sections={sections}
+        fontSize={16}
+        lyricsOnly={false}
+        annotationsVisible={true}
+        containerRef={{ current: mockContainer(500) }}
+        title="Amazing Grace"
+      />
+    )
+    const scaledBox = container.querySelector('canvas').closest('div[style*="scale"]')
+    expect(scaledBox.style.getPropertyValue('--max-title-reserve')).toBe(expected)
+  })
+
   it('does not render a title for a paginated frozen baseline (unchanged)', () => {
     useAnnotationStore.setState({
       baseline: { fontSize: 20, columns: 3, width: 868, height: 406, paginated: true, totalColumns: 9, pageColWidth: 268, availableHeight: 374 },

@@ -17,7 +17,11 @@ export { MAX_COLS }
 // layoutKey: any value that changes the space above the lyrics body without
 // resizing the container (e.g. showing/hiding the Song Note in the title
 // block). The ResizeObserver can't see those, so a change forces a re-fit.
-export function useFitToScreen({ enabled, containerRef, bodyRef, lyricsOnly, songId, minFontSize, layoutKey }) {
+// titleReservePx works the same way: the room the title keeps clear for the
+// Maximize controls changes how many lines it wraps to.
+// bottomReservePx: room to keep clear below the lyrics for controls floating
+// over the bottom of the screen (the font-size buttons on phones).
+export function useFitToScreen({ enabled, containerRef, bodyRef, lyricsOnly, songId, minFontSize, layoutKey, titleReservePx, bottomReservePx = 0 }) {
   const clampedMinFontSize = Math.min(MAX_FONT, Math.max(8, minFontSize))
   const [state, setState] = useState({
     fitFontSize: null,
@@ -54,7 +58,7 @@ export function useFitToScreen({ enabled, containerRef, bodyRef, lyricsOnly, son
     const containerRect = container.getBoundingClientRect()
     const bodyRect = body.getBoundingClientRect()
     const bodyTopInContainer = bodyRect.top - containerRect.top + container.scrollTop
-    const availableHeight = container.clientHeight - bodyTopInContainer
+    const availableHeight = container.clientHeight - bodyTopInContainer - (bottomReservePx || 0)
     return availableHeight > 0 ? availableHeight : null
   }
 
@@ -301,7 +305,7 @@ export function useFitToScreen({ enabled, containerRef, bodyRef, lyricsOnly, son
       rafRef.current = requestAnimationFrame(() => measureRef.current(true))
     })
     return () => cancelAnimationFrame(rafRef.current)
-  }, [enabled, lyricsOnly, songId, clampedMinFontSize, layoutKey])
+  }, [enabled, lyricsOnly, songId, clampedMinFontSize, layoutKey, titleReservePx, bottomReservePx])
 
   // ResizeObserver: re-measure on container size changes (debounced).
   // In manual mode, keep the user's pinned font and only re-derive columns;

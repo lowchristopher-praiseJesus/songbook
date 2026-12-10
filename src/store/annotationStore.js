@@ -66,9 +66,11 @@ export const useAnnotationStore = create((set, get) => ({
   // pagination state to its "off" defaults. Without this snapshot, that
   // reset silently collapses a multi-page song to a single page and breaks
   // in-song navigation.
-  captureBaseline({ fontSize, columns, width, height, paginated, totalColumns, totalPages, pageColWidth, availableHeight, showSongNote = false }) {
+  // titleReservePx is left out (undefined) when there was none, so baselines
+  // read the same as those captured before the reserve existed.
+  captureBaseline({ fontSize, columns, width, height, paginated, totalColumns, totalPages, pageColWidth, availableHeight, showSongNote = false, titleReservePx }) {
     if (get().baseline) return
-    set({ baseline: { fontSize, columns, width, height, paginated, totalColumns, totalPages, pageColWidth, availableHeight, showSongNote: !!showSongNote } })
+    set({ baseline: { fontSize, columns, width, height, paginated, totalColumns, totalPages, pageColWidth, availableHeight, showSongNote: !!showSongNote, titleReservePx: titleReservePx > 0 ? titleReservePx : undefined } })
     schedulePersist(get)
   },
 

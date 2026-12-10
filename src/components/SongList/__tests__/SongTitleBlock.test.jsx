@@ -3,6 +3,14 @@ import { render, screen } from '@testing-library/react'
 import { SongTitleBlock } from '../SongTitleBlock'
 
 describe('SongTitleBlock', () => {
+  // Maximize mode floats its control buttons over the top-right corner. The
+  // overlay publishes their width as --max-title-reserve so the heading wraps
+  // before running underneath them instead of being hidden.
+  it('keeps the heading clear of the Maximize controls via --max-title-reserve', () => {
+    render(<SongTitleBlock title="Mary's Boy Child" />)
+    expect(screen.getByRole('heading').style.paddingRight).toBe('var(--max-title-reserve, 0px)')
+  })
+
   it('renders the title as a heading', () => {
     render(<SongTitleBlock title="Amazing Grace" />)
     expect(screen.getByRole('heading', { name: 'Amazing Grace' })).not.toBeNull()

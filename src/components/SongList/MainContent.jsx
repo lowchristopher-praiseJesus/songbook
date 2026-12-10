@@ -1,4 +1,4 @@
-import { useRef, useState, useCallback, useEffect } from 'react'
+import { useRef, useState, useCallback, useEffect, useLayoutEffect } from 'react'
 import { ArrowsPointingOutIcon, ArrowsPointingInIcon, PlayIcon, StopIcon, PencilIcon, MagnifyingGlassPlusIcon, MagnifyingGlassMinusIcon, ChatBubbleBottomCenterTextIcon } from '@heroicons/react/24/outline'
 import { useLibraryStore } from '../../store/libraryStore'
 import { useAnnotationStore } from '../../store/annotationStore'
@@ -85,6 +85,11 @@ export function MainContent({ onAddToast, lyricsOnly = false, hideChordDiagram =
   const loadAnnotationsForSong = useAnnotationStore(s => s.loadForSong)
   const showSongNote = useMaximizeSettingsStore(s => s.showSongNote)
   const toggleShowSongNote = useMaximizeSettingsStore(s => s.toggleShowSongNote)
+  const titleReservePx = useMaximizeSettingsStore(s => s.titleReservePx)
+  const setTitleReservePx = useMaximizeSettingsStore(s => s.setTitleReservePx)
+  const maximizeControlsRef = useRef(null)
+  const fontControlsRef = useRef(null)
+  const [bottomReservePx, setBottomReservePx] = useState(0)
   // Rendered once, here, rather than inside SongHeader: SongHeader's subtree
   // gets unmounted when entering Maximize mode (isFit) or is simply covered
   // by an overlay in Performance mode, so a player owned by it would stop
@@ -102,6 +107,37 @@ export function MainContent({ onAddToast, lyricsOnly = false, hideChordDiagram =
     ytClose()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeSongId])
+
+  // Measure the control group floating over Maximize mode's top-right corner
+  // and publish its width (+ an 8px gap) as the room the song title keeps
+  // clear on its right (--max-title-reserve on the overlay, read by
+  // SongTitleBlock). The ResizeObserver catches every way the group's width
+  // changes: the song-note button appearing, font/zoom buttons swapping, and
+  // the font pair moving out to the bottom corner when crossing the phone
+  // breakpoint.
+  useLayoutEffect(() => {
+    const el = maximizeControlsRef.current
+    if (!isFit || !el) return
+    const measure = () => {
+      const w = el.offsetWidth
+      setTitleReservePx(w > 0 ? Math.ceil(w) + 8 : 0)
+      // On phones the font pair floats at the bottom (position:fixed); keep
+      // the lyrics clear of it, from its top edge plus an 8px gap.
+      const pill = fontControlsRef.current
+      const overlay = el.parentElement
+      if (pill && overlay && getComputedStyle(pill).position === 'fixed') {
+        const gap = overlay.getBoundingClientRect().bottom - pill.getBoundingClientRect().top
+        setBottomReservePx(gap > 0 ? Math.ceil(gap) + 8 : 0)
+      } else {
+        setBottomReservePx(0)
+      }
+    }
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(measure)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [isFit, activeSongId, setTitleReservePx])
 
   // Expose the minimized bar's height as a CSS variable on the root so the
   // lyrics scroll area (in SongList) can reserve bottom padding and keep the
@@ -128,7 +164,7 @@ export function MainContent({ onAddToast, lyricsOnly = false, hideChordDiagram =
     decreaseFontSize,
     settled,
     measuredSongId,
-  } = useFitToScreen({ enabled: isFit && !annotationBaseline, containerRef, bodyRef, lyricsOnly, songId: activeSongId, minFontSize: maximizeMinFontSize, layoutKey: showSongNote })
+  } = useFitToScreen({ enabled: isFit && !annotationBaseline, containerRef, bodyRef, lyricsOnly, songId: activeSongId, minFontSize: maximizeMinFontSize, layoutKey: showSongNote, titleReservePx, bottomReservePx })
 
   // Once an annotation baseline is captured, useFitToScreen is disabled (see
   // above) and its own pagination state collapses to the "off" defaults
@@ -437,11 +473,18 @@ export function MainContent({ onAddToast, lyricsOnly = false, hideChordDiagram =
         <div
           data-testid="maximize-overlay"
           className="fixed inset-0 z-50 bg-white dark:bg-gray-900 flex flex-col overflow-hidden"
+          style={{ '--max-title-reserve': `${titleReservePx}px` }}
           onTouchStart={annotateMode ? undefined : onTouchStart}
           onTouchEnd={annotateMode ? undefined : onTouchEnd}
         >
-          <div className="absolute top-4 right-4 z-10 flex items-center gap-2">
-            <div className="flex items-center gap-0.5 bg-gray-100 dark:bg-gray-800 rounded-xl p-0.5">
+          <div ref={maximizeControlsRef} data-testid="maximize-controls" className="absolute top-4 right-4 z-10 flex items-center gap-2">
+            {/* On phones the font-size (or zoom) pair moves to the bottom-right
+                corner, translucent so lyrics under it stay readable. Being
+                position:fixed takes it out of this group's width, so the
+                title has less to keep clear of. */}
+            <div ref={fontControlsRef} data-testid="maximize-font-controls" className="flex items-center gap-0.5 bg-gray-100 dark:bg-gray-800 rounded-xl p-0.5
+              max-md:fixed max-md:right-4 max-md:z-30 max-md:bottom-[calc(1rem_+_env(safe-area-inset-bottom,0px)_+_var(--yt-min-bar-h,0px))]
+              max-md:bg-white/60 max-md:dark:bg-gray-900/60 max-md:backdrop-blur-xl max-md:shadow-lg max-md:border max-md:border-gray-200/60 max-md:dark:border-gray-700/40">
               {annotationBaseline ? (
                 <>
                   <button
