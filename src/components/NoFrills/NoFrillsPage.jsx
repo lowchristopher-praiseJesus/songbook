@@ -18,6 +18,21 @@ const ERRORS = {
 
 const BAR_BUTTON = 'h-11 rounded-xl font-semibold text-sm text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-300'
 
+function errorCode(err) {
+  return ERRORS[err?.code] ? err.code : 'network_error'
+}
+
+async function fetchCollection(shareCode) {
+  const { buffer, version } = await fetchShareWithVersion(shareCode)
+  const parsed = await parseSbpFile(buffer)
+  return {
+    songs: parsed.songs ?? [],
+    collectionName: parsed.collectionName || 'Shared songs',
+    lyricsOnly: !!parsed.lyricsOnly,
+    version,
+  }
+}
+
 function smoothScroll(el, top) {
   const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
   el.scrollTo?.({ top, behavior: reduce ? 'auto' : 'smooth' })
@@ -37,23 +52,19 @@ export function NoFrillsPage({ shareCode }) {
   const restoreSongRef = useRef(null)
   const updateAvailable = useShareVersionWatch(shareCode, data?.version ?? null)
 
-  const load = useCallback(async () => {
-    try {
-      const { buffer, version } = await fetchShareWithVersion(shareCode)
-      const parsed = await parseSbpFile(buffer)
-      setData({
-        songs: parsed.songs ?? [],
-        collectionName: parsed.collectionName || 'Shared songs',
-        lyricsOnly: !!parsed.lyricsOnly,
-        version,
-      })
-      setError(null)
-    } catch (err) {
-      setError(ERRORS[err?.code] ? err.code : 'network_error')
-    }
+  const apply = useCallback((promise) => promise
+    .then(loaded => { setData(loaded); setError(null) })
+    .catch(err => setError(errorCode(err))), [])
+
+  useEffect(() => {
+    let cancelled = false
+    fetchCollection(shareCode)
+      .then(loaded => { if (!cancelled) { setData(loaded); setError(null) } })
+      .catch(err => { if (!cancelled) setError(errorCode(err)) })
+    return () => { cancelled = true }
   }, [shareCode])
 
-  useEffect(() => { load() }, [load])
+  const load = () => apply(fetchCollection(shareCode))
 
   useEffect(() => {
     if (data) document.title = data.collectionName
