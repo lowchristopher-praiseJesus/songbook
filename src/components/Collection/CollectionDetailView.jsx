@@ -17,9 +17,10 @@ import {
 import { CSS } from '@dnd-kit/utilities'
 import { useLibraryStore } from '../../store/libraryStore'
 import { songsOnlyInCollection } from '../../lib/collectionSongs'
-import QRCode from 'qrcode'
 import { AddSongsModal } from '../Sidebar/AddSongsModal'
 import { ConflictPickerModal } from '../Share/ConflictPickerModal'
+import { LinkBlock, NO_FRILLS_HINT, APP_HINT } from '../Share/LinkBlock'
+import { noFrillsUrl, appShareUrl } from '../../lib/noFrills'
 import { checkShareVersion, fetchShare } from '../../lib/shareApi'
 import { DeleteCollectionPrompt } from './DeleteCollectionPrompt'
 import { parseSbpFile } from '../../lib/parser/sbpParser'
@@ -107,13 +108,11 @@ export function CollectionDetailView({ onAddToast, onOpenSidebar }) {
   const [linkExpired, setLinkExpired] = useState(false)
   const [expiresAt, setExpiresAt] = useState(null)
   const [shareRevealOpen, setShareRevealOpen] = useState(false)
-  const [copied, setCopied] = useState(false)
   const [pendingRefresh, setPendingRefresh] = useState(null)
   const renameInputRef = useRef(null)
   const duplicateInputRef = useRef(null)
   const renameEscapeRef = useRef(false)
   const duplicateEscapeRef = useRef(false)
-  const qrCanvasRef = useRef(null)
   const markLinkExpired = useCallback(() => setLinkExpired(true), [])
   const { push: pushUpdate, pushing } = usePushUpdate({ onAddToast, onExpired: markLinkExpired })
 
@@ -265,28 +264,8 @@ export function CollectionDetailView({ onAddToast, onOpenSidebar }) {
     onAddToast('Updated — conflicts resolved.', 'success')
   }
 
-  const shareUrl = collection?.shareCode
-    ? `${window.location.origin}/?share=${collection.shareCode}`
-    : ''
-
-  useEffect(() => {
-    if (shareRevealOpen && shareUrl && qrCanvasRef.current) {
-      QRCode.toCanvas(qrCanvasRef.current, shareUrl, { width: 220, margin: 2 })
-    }
-  }, [shareRevealOpen, shareUrl])
-
-  async function handleCopyShareUrl() {
-    try {
-      await navigator.clipboard.writeText(shareUrl)
-      setCopied(true)
-      setTimeout(() => setCopied(false), 2000)
-    } catch {
-      // clipboard unavailable — user can manually copy the URL
-    }
-  }
-
-  function handleSaveQr() {
-    const qr = qrCanvasRef.current
+  function handleSaveQr(qrRef, filename) {
+    const qr = qrRef.current
     if (!qr) return
 
     const name = collectionName
@@ -315,7 +294,7 @@ export function CollectionDetailView({ onAddToast, onOpenSidebar }) {
 
     const a = document.createElement('a')
     a.href = offscreen.toDataURL('image/png')
-    a.download = 'share-qr.png'
+    a.download = filename
     a.click()
   }
 
@@ -490,35 +469,20 @@ export function CollectionDetailView({ onAddToast, onOpenSidebar }) {
           )}
 
           {shareRevealOpen && collection?.shareCode && !linkExpired && (
-            <div className="rounded-lg border border-gray-200 dark:border-gray-700 p-3 space-y-2">
-              <p className="text-xs font-medium text-gray-500 dark:text-gray-400">Share link</p>
-              <div className="flex gap-2">
-                <input
-                  readOnly
-                  value={shareUrl}
-                  className="flex-1 rounded-lg border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-700
-                    text-gray-900 dark:text-gray-100 px-3 py-2 text-sm"
-                />
-                <button
-                  type="button"
-                  onClick={handleCopyShareUrl}
-                  className="shrink-0 px-3 py-2 text-sm rounded-lg border border-gray-300 dark:border-gray-600
-                    text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
-                >
-                  {copied ? 'Copied!' : 'Copy'}
-                </button>
-              </div>
-              <div className="flex justify-center">
-                <canvas ref={qrCanvasRef} className="rounded-lg border border-gray-200 dark:border-gray-700" />
-              </div>
-              <button
-                type="button"
-                onClick={handleSaveQr}
-                className="w-full py-2 text-sm rounded-lg border border-gray-300 dark:border-gray-600
-                  text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
-              >
-                Save QR
-              </button>
+            <div className="space-y-2">
+              <LinkBlock
+                label="No frills link"
+                hint={NO_FRILLS_HINT}
+                url={noFrillsUrl(window.location.origin, collection.shareCode)}
+                highlighted
+                onSaveQr={ref => handleSaveQr(ref, 'no-frills-qr.png')}
+              />
+              <LinkBlock
+                label="App link"
+                hint={APP_HINT}
+                url={appShareUrl(window.location.origin, collection.shareCode)}
+                onSaveQr={ref => handleSaveQr(ref, 'app-qr.png')}
+              />
             </div>
           )}
 
