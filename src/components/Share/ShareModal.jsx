@@ -11,6 +11,51 @@ import { pushCollectionUpdate } from '../../lib/pushCollectionUpdate';
 import { STALE_PUSH_MESSAGE } from '../../hooks/usePushUpdate';
 import { useLicense } from '../../contexts/LicenseContext';
 import useTurnstile from '../../hooks/useTurnstile';
+import { noFrillsUrl, appShareUrl } from '../../lib/noFrills';
+
+// One link of a share, with Copy, a QR code and Save QR. Each share has two:
+// the No frills link (/?read=) and the App link (/?share=).
+function LinkBlock({ label, hint, url, highlighted, onSaveQr }) {
+  const canvasRef = useRef(null);
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    if (url && canvasRef.current) {
+      Promise.resolve(QRCode.toCanvas(canvasRef.current, url, { width: 180, margin: 2 })).catch(() => {});
+    }
+  }, [url]);
+
+  async function handleCopy() {
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // clipboard unavailable — the URL can still be selected and copied by hand
+    }
+  }
+
+  return (
+    <div className={`rounded-lg p-3 ${highlighted
+      ? 'border-2 border-indigo-500 bg-indigo-50 dark:bg-indigo-900/20'
+      : 'border border-gray-200 dark:border-gray-700'}`}>
+      <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">{label}</p>
+      <p className="text-xs text-gray-600 dark:text-gray-400 mb-2">{hint}</p>
+      <div className="flex gap-2">
+        <input readOnly value={url} aria-label={label}
+          className="flex-1 min-w-0 rounded-lg border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 text-gray-900 dark:text-gray-100 px-3 py-2 text-sm" />
+        <Button variant="secondary" onClick={handleCopy}>{copied ? 'Copied!' : 'Copy'}</Button>
+      </div>
+      <div className="flex flex-col items-center gap-2 mt-2">
+        <canvas ref={canvasRef} className="rounded-lg border border-gray-200 dark:border-gray-700" />
+        <Button variant="secondary" onClick={() => onSaveQr(canvasRef)}>Save QR</Button>
+      </div>
+    </div>
+  );
+}
+
+const NO_FRILLS_HINT = 'For your audience: tap and read, nothing to install';
+const APP_HINT = 'For musicians: opens in the app so they can keep the songs';
 
 export function ShareModal({ isOpen, songs, collectionName, collectionId, onClose }) {
   const { isLicensed, licenseStatus, licenseToken } = useLicense();
@@ -49,8 +94,6 @@ export function ShareModal({ isOpen, songs, collectionName, collectionId, onClos
   const [unlisting, setUnlisting] = useState(false);
   const [shareUrl, setShareUrl] = useState('');
   const [expiresAt, setExpiresAt] = useState('');
-  const [copied, setCopied] = useState(false);
-  const qrCanvasRef = useRef(null);
   const [conductorData, setConductorData] = useState(null) // { conductorCode, directorToken, directorUrl, memberUrl, selfDirect }
   const [selfDirect, setSelfDirect] = useState(true)
   const directorQrRef = useRef(null)
@@ -62,9 +105,10 @@ export function ShareModal({ isOpen, songs, collectionName, collectionId, onClos
   const collection = collectionId ? collections.find(c => c.id === collectionId) : null
   const isUpdateMode = !!collection?.shareCode
   const isListed = !!collection?.communityPublicationId
-  const existingShareUrl = isUpdateMode
-    ? `${window.location.origin}/?share=${collection.shareCode}`
-    : ''
+  const origin = window.location.origin
+  // The done step's App link keeps any extra params (e.g. &bt= for a scheduled
+  // broadcast); the No frills link needs only the code.
+  const doneShareCode = shareUrl ? new URL(shareUrl, origin).searchParams.get('share') : null
 
   // Live-check lock state on open — another holder of the link may have
   // changed it since we last saw this collection, so we never trust a stale cache.
@@ -89,13 +133,10 @@ export function ShareModal({ isOpen, songs, collectionName, collectionId, onClos
 
   // Render QR code once the done step is visible and canvas is in the DOM
   useEffect(() => {
-    if (step === 'done' && shareUrl && qrCanvasRef.current) {
-      QRCode.toCanvas(qrCanvasRef.current, shareUrl, { width: 220, margin: 2 })
-    }
     if (step === 'done' && conductorData?.directorUrl && directorQrRef.current) {
       QRCode.toCanvas(directorQrRef.current, conductorData.directorUrl, { width: 220, margin: 2 })
     }
-  }, [step, shareUrl, conductorData]);
+  }, [step, conductorData]);
 
   // Build the community-pool payload from the same `songs` prop the export/upload path uses.
   // {note:} tokens are private annotations and must never reach the shared pool.
@@ -377,15 +418,6 @@ export function ShareModal({ isOpen, songs, collectionName, collectionId, onClos
     setPinAttempts(0);
   }
 
-  async function handleCopy() {
-    try {
-      await navigator.clipboard.writeText(shareUrl);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      // clipboard unavailable — user can manually copy the URL
-    }
-  }
 
   function handleDownloadQr(ref, filename = 'share-qr.png') {
     const qr = ref.current
@@ -438,7 +470,6 @@ export function ShareModal({ isOpen, songs, collectionName, collectionId, onClos
     setPublishError(null);
     setUnlisting(false);
     setShareUrl('');
-    setCopied(false);
     setShareLyricsOnly(false);
     setLocked(false);
     setHasPin(false);
@@ -468,19 +499,21 @@ export function ShareModal({ isOpen, songs, collectionName, collectionId, onClos
             </div>
           )}
           {isUpdateMode && (
-            <div className="mb-3">
-              <p className="text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Current share URL</p>
-              <div className="flex gap-2">
-                <input
-                  readOnly
-                  value={existingShareUrl}
-                  className="flex-1 rounded-lg border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 text-gray-900 dark:text-gray-100 px-3 py-2 text-sm"
-                />
-                <Button variant="secondary" onClick={() => {
-                  navigator.clipboard.writeText(existingShareUrl).catch(() => {})
-                }}>Copy</Button>
-              </div>
-              <p className="text-xs text-gray-400 mt-1">New link creates a separate URL and does not update this one</p>
+            <div className="mb-3 space-y-2">
+              <LinkBlock
+                label="No frills link"
+                hint={NO_FRILLS_HINT}
+                url={noFrillsUrl(origin, collection.shareCode)}
+                highlighted
+                onSaveQr={ref => handleDownloadQr(ref, 'no-frills-qr.png')}
+              />
+              <LinkBlock
+                label="App link"
+                hint={APP_HINT}
+                url={appShareUrl(origin, collection.shareCode)}
+                onSaveQr={ref => handleDownloadQr(ref, 'app-qr.png')}
+              />
+              <p className="text-xs text-gray-400">Push Update refreshes both links. New link creates separate links and does not update these ones.</p>
             </div>
           )}
           <p className="text-sm text-gray-600 dark:text-gray-400">
@@ -530,6 +563,14 @@ export function ShareModal({ isOpen, songs, collectionName, collectionId, onClos
                   </option>
                 ))}
               </select>
+            </div>
+          )}
+          {!isUpdateMode && (
+            <div className="rounded-lg border border-indigo-200 dark:border-indigo-800 bg-indigo-50 dark:bg-indigo-900/20 px-3 py-2">
+              <p className="text-xs text-indigo-900 dark:text-indigo-200">
+                <span className="font-semibold">You'll get two links.</span>{' '}
+                A No frills link for your audience to tap and read, and an App link for musicians who want the songs in their app. Push Update keeps both up to date.
+              </p>
             </div>
           )}
           {!isUpdateMode && !isListed && (
@@ -777,19 +818,21 @@ export function ShareModal({ isOpen, songs, collectionName, collectionId, onClos
             <p className="text-sm text-amber-600 dark:text-amber-400">{publishError}</p>
           )}
 
-          {/* Member link */}
-          <div>
-            <p className="text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Member link</p>
-            <div className="flex gap-2">
-              <input readOnly value={shareUrl}
-                className="flex-1 rounded-lg border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 text-gray-900 dark:text-gray-100 px-3 py-2 text-sm" />
-              <Button variant="secondary" onClick={handleCopy}>{copied ? 'Copied!' : 'Copy'}</Button>
-            </div>
-            <div className="flex flex-col items-center gap-2 mt-2">
-              <canvas ref={qrCanvasRef} className="rounded-lg border border-gray-200 dark:border-gray-700" />
-              <Button variant="secondary" onClick={() => handleDownloadQr(qrCanvasRef, 'member-qr.png')}>Save Member QR</Button>
-            </div>
-          </div>
+          {doneShareCode && (
+            <LinkBlock
+              label="No frills link"
+              hint={NO_FRILLS_HINT}
+              url={noFrillsUrl(origin, doneShareCode)}
+              highlighted
+              onSaveQr={ref => handleDownloadQr(ref, 'no-frills-qr.png')}
+            />
+          )}
+          <LinkBlock
+            label="App link"
+            hint={APP_HINT}
+            url={shareUrl}
+            onSaveQr={ref => handleDownloadQr(ref, 'app-qr.png')}
+          />
 
           {/* Conductor link — only when conductor enabled AND not self-directing */}
           {conductorData && !conductorData.selfDirect && (
@@ -828,7 +871,7 @@ export function ShareModal({ isOpen, songs, collectionName, collectionId, onClos
           <p className="text-sm text-green-600 dark:text-green-400">
             {locked
               ? '✓ Link updated and re-locked.'
-              : '✓ Link updated. Recipients can now tap "Check for updates" to see your changes.'}
+              : '✓ Link updated. No frills readers will see a "Songs were updated" message; app users can tap "Check for updates".'}
           </p>
           <div className="flex justify-end">
             <Button variant="ghost" onClick={handleClose}>Done</Button>

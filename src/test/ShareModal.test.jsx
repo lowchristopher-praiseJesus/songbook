@@ -64,7 +64,8 @@ describe('ShareModal', () => {
     renderWithLicense(<ShareModal isOpen songs={songs} collectionId={null} onClose={() => {}} />);
     fireEvent.click(screen.getByText('Create link'));
     expect(await screen.findByDisplayValue('http://app?share=abc')).toBeInTheDocument();
-    expect(screen.getByText('Copy')).toBeInTheDocument();
+    // One Copy for the No frills link, one for the App link
+    expect(screen.getAllByText('Copy')).toHaveLength(2);
   });
 
   it('saves shareCode and lastVersion:1 back to the collection after successful upload', async () => {
