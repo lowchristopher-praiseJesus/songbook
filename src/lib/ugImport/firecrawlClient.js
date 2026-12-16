@@ -1,5 +1,5 @@
-const FIRECRAWL_BASE = 'https://api.firecrawl.dev/v1'
-const FIRECRAWL_V2_BASE = 'https://api.firecrawl.dev/v2'
+// Firecrawl removed its v1 endpoints (they answer 410 ENDPOINT_REMOVED).
+const FIRECRAWL_BASE = 'https://api.firecrawl.dev/v2'
 
 // Accepts UG chord chart URLs:
 //   modern: tabs.ultimate-guitar.com/tab/{artist}/{song}-chords-{id}
@@ -37,7 +37,7 @@ async function firecrawlPost(endpoint, body, apiKey) {
 export async function getCreditUsage(apiKey) {
   let res
   try {
-    res = await fetch(`${FIRECRAWL_V2_BASE}/team/credit-usage`, {
+    res = await fetch(`${FIRECRAWL_BASE}/team/credit-usage`, {
       headers: { 'Authorization': `Bearer ${apiKey}` },
     })
   } catch {
@@ -51,11 +51,12 @@ export async function getCreditUsage(apiKey) {
 }
 
 /**
- * Generic Firecrawl search. Returns [{ url, title, description }].
+ * Generic Firecrawl web search. Returns [{ url, title, description }].
+ * v2 groups results by source; web results are in data.web.
  */
 export async function firecrawlSearch(query, apiKey, limit = 8) {
   const data = await firecrawlPost('/search', { query, limit }, apiKey)
-  return data.data ?? []
+  return data.data?.web ?? []
 }
 
 /**

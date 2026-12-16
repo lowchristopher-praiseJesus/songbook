@@ -16,11 +16,12 @@ function mockFetch(status, body) {
 describe('searchUG', () => {
   it('returns filtered chord-chart results', async () => {
     mockFetch(200, {
-      data: [
+      success: true,
+      data: { web: [
         { url: 'https://ultimate-guitar.com/guitar-chords/eagles/hotel-california', title: 'Hotel California Chords by Eagles', description: 'Chords' },
         { url: 'https://ultimate-guitar.com/tabs/eagles/hotel-california-tab', title: 'Tab', description: 'tab' },
         { url: 'https://ultimate-guitar.com/chords/bob-dylan/blowing-in-the-wind', title: 'Blowin Chords', description: '' },
-      ]
+      ] }
     })
     const results = await searchUG('hotel california', 'test-key')
     expect(results).toHaveLength(2)
@@ -30,10 +31,11 @@ describe('searchUG', () => {
 
   it('accepts modern UG tab URL format (.../tab/{artist}/{song}-chords-{id})', async () => {
     mockFetch(200, {
-      data: [
+      success: true,
+      data: { web: [
         { url: 'https://tabs.ultimate-guitar.com/tab/eagles/hotel-california-chords-65946', title: 'Hotel California Chords by Eagles', description: '' },
         { url: 'https://tabs.ultimate-guitar.com/tab/eagles/hotel-california-bass-12345', title: 'Hotel California Bass by Eagles', description: '' },
-      ]
+      ] }
     })
     const results = await searchUG('hotel california', 'test-key')
     expect(results).toHaveLength(1)
@@ -42,9 +44,10 @@ describe('searchUG', () => {
 
   it('accepts bare numeric tab URL when title confirms it is a chord chart (non-Latin title, e.g. Chinese song)', async () => {
     mockFetch(200, {
-      data: [
+      success: true,
+      data: { web: [
         { url: 'https://tabs.ultimate-guitar.com/tab/2498334', title: '耶稣爱我 Chords by Unknown', description: '' },
-      ]
+      ] }
     })
     const results = await searchUG('耶稣爱我', 'test-key')
     expect(results).toHaveLength(1)
@@ -53,23 +56,29 @@ describe('searchUG', () => {
 
   it('rejects bare numeric tab URL when title does not indicate a chord chart', async () => {
     mockFetch(200, {
-      data: [
+      success: true,
+      data: { web: [
         { url: 'https://tabs.ultimate-guitar.com/tab/2498334', title: '耶稣爱我 Bass Tab by Unknown', description: '' },
-      ]
+      ] }
     })
     const results = await searchUG('耶稣爱我', 'test-key')
     expect(results).toHaveLength(0)
   })
 
-  it('sends correct query and auth header', async () => {
-    mockFetch(200, { data: [] })
+  it('sends correct query and auth header to the v2 search endpoint', async () => {
+    mockFetch(200, { success: true, data: { web: [] } })
     await searchUG('amazing grace', 'my-api-key')
     const [url, opts] = global.fetch.mock.calls[0]
-    expect(url).toContain('/search')
+    expect(url).toBe('https://api.firecrawl.dev/v2/search')
     expect(opts.headers['Authorization']).toBe('Bearer my-api-key')
     const body = JSON.parse(opts.body)
     expect(body.query).toContain('amazing grace')
     expect(body.query).toContain('site:ultimate-guitar.com')
+  })
+
+  it('returns no results when the response has no web results', async () => {
+    mockFetch(200, { success: true, data: {} })
+    await expect(searchUG('song', 'key')).resolves.toEqual([])
   })
 
   it('throws UNAUTHORIZED on 401', async () => {
@@ -102,7 +111,7 @@ describe('scrapeURL', () => {
     mockFetch(200, { data: { rawHtml: '', markdown: '' } })
     await scrapeURL('https://ultimate-guitar.com/tab/eagles/foo-chords-123', 'my-key')
     const [url, opts] = global.fetch.mock.calls[0]
-    expect(url).toContain('/scrape')
+    expect(url).toBe('https://api.firecrawl.dev/v2/scrape')
     expect(opts.headers['Authorization']).toBe('Bearer my-key')
     const body = JSON.parse(opts.body)
     expect(body.url).toBe('https://ultimate-guitar.com/tab/eagles/foo-chords-123')
