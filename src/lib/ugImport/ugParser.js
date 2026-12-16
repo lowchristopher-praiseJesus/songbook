@@ -162,7 +162,7 @@ function parseTonality(tonalityName) {
  */
 function extractStorePageData(html) {
   const marker = html.indexOf('store.page_data')
-  if (marker === -1) return null
+  if (marker === -1) return extractJsStorePageData(html)
 
   const eqPos = html.indexOf('=', marker)
   if (eqPos === -1) return null
@@ -195,6 +195,32 @@ function extractStorePageData(html) {
   }
 }
 
+const HTML_ENTITIES = { amp: '&', quot: '"', apos: "'", lt: '<', gt: '>', nbsp: '\u00a0' }
+
+function decodeHtmlEntities(s) {
+  return s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e) => {
+    if (e[0] === '#') {
+      const code = e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10)
+      return Number.isFinite(code) ? String.fromCodePoint(code) : m
+    }
+    return HTML_ENTITIES[e.toLowerCase()] ?? m
+  })
+}
+
+/**
+ * Current UG pages ship their page data HTML-escaped in
+ * <div class="js-store" data-content="…">. Returns store.page.data, or null.
+ */
+function extractJsStorePageData(html) {
+  const m = html.match(/class="js-store"[^>]*?\sdata-content="([^"]*)"/)
+  if (!m) return null
+  try {
+    return JSON.parse(decodeHtmlEntities(m[1]))?.store?.page?.data ?? null
+  } catch {
+    return null
+  }
+}
+
 /**
  * Build a song from the parsed store.page_data object.
  * Returns null if the required wiki_tab.content field is absent.
@@ -211,12 +237,13 @@ function parseFromStoreData(data, url) {
   const capo = parseInt(tab.capo ?? 0, 10) || 0
   const { key, keyIndex, isMinor, usesFlats } = parseTonality(tab.tonality_name)
 
-  // Strip UG's [ch]Chord[/ch] notation → bare chord tokens for chord-above-lyrics detection
-  // Strip [tab]...[/tab] tablature blocks
+  // [tab]...[/tab]: UG wraps chord-and-lyric pairs in these as well as real tablature.
+  // Keep the contents when they hold [ch] chords; drop pure tablature.
+  // Then strip UG's [ch]Chord[/ch] notation → bare chord tokens for chord-above-lyrics detection.
   const content = rawContent
+    .replace(/\[tab\]([\s\S]*?)\[\/tab\]/gi, (_, inner) => (/\[ch\]/i.test(inner) ? inner : ''))
     .replace(/\[ch\]/g, '')
     .replace(/\[\/ch\]/g, '')
-    .replace(/\[tab\][\s\S]*?\[\/tab\]/gi, '')
     .replace(/\r\n/g, '\n')
     .replace(/\r/g, '\n')
 
@@ -260,7 +287,11 @@ export function parseUGMarkdown(markdown = '', url = '') {
   let title, artist
   if (h1Match) {
     title = h1Match[1].trim()
-    artist = h1Match[2].trim()
+    // Firecrawl's markdown turns artist names into links: [Name](url)/ [Other](url)
+    artist = h1Match[2]
+      .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+      .replace(/\s*\/\s*/g, ' / ')
+      .trim()
   } else {
     const slug = url.split('/').filter(Boolean).pop() ?? ''
     title = slugToTitle(slug) || 'Unknown'

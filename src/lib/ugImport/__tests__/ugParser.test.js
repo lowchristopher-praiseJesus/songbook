@@ -404,3 +404,56 @@ describe('parseUGMarkdown — output shape', () => {
     expect(song.sections.length).toBeGreaterThan(0)
   })
 })
+
+describe('parseUGPage — current UG page layout (js-store data-content)', () => {
+  // UG now ships its page data HTML-escaped inside <div class="js-store" data-content="…">.
+  function escapeAttr(s) {
+    return s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+  }
+  function makeJsStoreHtml(pageData) {
+    const json = JSON.stringify({ config: {}, store: { page: { data: pageData } } })
+    return `<html><body><div class="js-store" data-content="${escapeAttr(json)}"></div></body></html>`
+  }
+
+  const amazingGrace = {
+    tab: { song_name: 'Amazing Grace', artist_name: 'Misc Praise Songs', tonality_name: 'D' },
+    tab_view: {
+      wiki_tab: {
+        content: '[Verse 1]\n[tab]     [ch]D[/ch]              [ch]G[/ch]\nAmazing grace, how "sweet" the sound,[/tab]\n',
+      },
+    },
+  }
+
+  it('reads title, artist and key from the js-store data', () => {
+    const markdown = '# Amazing Grace Chords by [Misc Praise Songs](https://www.ultimate-guitar.com/artist/misc_praise_songs_888)'
+    const song = parseUGPage({ rawHtml: makeJsStoreHtml(amazingGrace), markdown })
+    expect(song.meta.title).toBe('Amazing Grace')
+    expect(song.meta.artist).toBe('Misc Praise Songs')
+    expect(song.meta.key).toBe('D')
+  })
+
+  it('keeps chord-and-lyric lines that UG wraps in [tab] blocks', () => {
+    const song = parseUGPage({ rawHtml: makeJsStoreHtml(amazingGrace) })
+    expect(song.rawText).toContain('sweet')
+    expect(song.rawText).toContain('[D]')
+    expect(song.rawText).not.toContain('[tab]')
+  })
+
+  it('still drops [tab] blocks that are pure tablature', () => {
+    const data = {
+      ...amazingGrace,
+      tab_view: { wiki_tab: { content: '[Verse 1]\n[ch]G[/ch]  [ch]D[/ch]\nHello\n[tab]\ne|--0--|\n[/tab]\n' } },
+    }
+    const song = parseUGPage({ rawHtml: makeJsStoreHtml(data) })
+    expect(song.rawText).not.toContain('e|--0--|')
+    expect(song.rawText).toContain('[G]Hel')
+  })
+})
+
+describe('parseUGMarkdown — artist given as markdown links', () => {
+  it('keeps only the link text', () => {
+    const md = '# Amazing Grace Chords by [Misc Praise Songs](https://www.ultimate-guitar.com/artist/misc_praise_songs_888)/ [John Newton](https://www.ultimate-guitar.com/artist/john_newton_23268)\n\n[Verse 1]\nD  G\nAmazing grace'
+    const song = parseUGMarkdown(md)
+    expect(song.meta.artist).toBe('Misc Praise Songs / John Newton')
+  })
+})
