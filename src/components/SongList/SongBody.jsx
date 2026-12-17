@@ -1,6 +1,9 @@
 import React from 'react'
 import { COLUMN_GAP_PX, MAX_COLS } from '../../hooks/useFitToScreen'
 
+const NARROW_CHARS = ".,;:'’!|()[]ilIjtf\""
+const WIDE_CHARS = 'mwMW'
+
 // Empty room that keeps a wide chord label from running into the next chord.
 function ChordSpacer({ width }) {
   return <span data-chord-spacer="" className="inline-block" style={{ width: `${width}em` }} />
@@ -40,7 +43,12 @@ function ChordedLine({ line, fontSize, fitMode }) {
   //    missing width (slightly off its letter) rather than splitting the word;
   //  - if the next chord is past the end of the text, the spacer goes after the
   //    last word, where those trailing chords are drawn.
-  const LYRIC_CHAR_EM = 0.5 // approximate width of one proportional lyric character
+  // Approximate width of the lyric text between two chords, in lyric em.
+  // Characters differ a lot in a proportional font: a run of spaces after a
+  // comma is about half as wide as the same number of letters, and treating
+  // them alike let "G/B" sit on top of the next chord (`Lamb[G/B],    [C]`).
+  const charEm = (ch) => (ch === ' ' ? 0.28 : NARROW_CHARS.includes(ch) ? 0.3 : WIDE_CHARS.includes(ch) ? 0.85 : 0.55)
+  const textEm = (from, to) => { let em = 0; for (let k = from; k < to; k++) em += charEm(text[k]); return em }
   const chordEmFor = (chordText) => chordText.length * 0.7 + 0.3
   const sortedChords = [...chords].sort((a, b) => a.position - b.position)
   // Trailing chords (past lyric text) have no lyric chars providing spacing —
@@ -59,7 +67,7 @@ function ChordedLine({ line, fontSize, fitMode }) {
     // column, so the lyric only separates us from them up to the end of the text.
     const end = Math.min(next.position, text.length)
     const labelEndEm = (labelShift.get(position) ?? 0) + chordEmFor(chord + (strum || ''))
-    const deficitEm = labelEndEm - (end - position) * LYRIC_CHAR_EM
+    const deficitEm = labelEndEm - textEm(position, end)
     if (deficitEm <= 0) continue
     const lastSpace = text.lastIndexOf(' ', end - 1)
     if (lastSpace > position || next.position >= text.length) {

@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach } from 'vitest'
+import { describe, it, expect, afterEach, vi } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
 import { useHideOnScroll } from '../useHideOnScroll'
 
@@ -52,6 +52,51 @@ describe('useHideOnScroll', () => {
     expect(result.current).toBe(true)
     for (let top = 300; top >= 260; top -= 2) scrollTo(scroller, top)
     expect(result.current).toBe(false)
+  })
+
+  it('comes back when the reader drags up while auto-scroll keeps pushing down', () => {
+    // On the phone: auto-scroll adds ~1px every frame while the finger pulls
+    // the page up a few px per frame, so the direction flips every event.
+    const { ref, scroller } = makeTree({ scrollHeight: 4000 })
+    const { result } = renderHook(() => useHideOnScroll(ref))
+    let top = 0
+    for (; top <= 400; top += 1) scrollTo(scroller, top)
+    expect(result.current).toBe(true)
+    for (let i = 0; i < 10; i++) {
+      top += 1; scrollTo(scroller, top) // auto-scroll tick
+      top -= 5; scrollTo(scroller, top) // finger dragging up
+    }
+    expect(result.current).toBe(false)
+  })
+
+  it('keeps the revealed bar up long enough to tap while auto-scroll continues', () => {
+    vi.useFakeTimers()
+    try {
+      const { ref, scroller } = makeTree({ scrollHeight: 4000 })
+      const { result } = renderHook(() => useHideOnScroll(ref))
+      let top = 0
+      for (; top <= 400; top += 1) scrollTo(scroller, top)
+      top -= 40; scrollTo(scroller, top) // reader scrolls up: bar returns
+      expect(result.current).toBe(false)
+      act(() => { vi.advanceTimersByTime(2000) })
+      for (let i = 0; i < 40; i++) { top += 1; scrollTo(scroller, top) } // auto-scroll keeps going
+      expect(result.current).toBe(false)
+      act(() => { vi.advanceTimersByTime(3000) })
+      for (let i = 0; i < 20; i++) { top += 1; scrollTo(scroller, top) }
+      expect(result.current).toBe(true)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('stays hidden while auto-scroll keeps going after a brief upward nudge', () => {
+    const { ref, scroller } = makeTree({ scrollHeight: 4000 })
+    const { result } = renderHook(() => useHideOnScroll(ref))
+    let top = 0
+    for (; top <= 400; top += 1) scrollTo(scroller, top)
+    top -= 4; scrollTo(scroller, top)
+    for (let i = 0; i < 30; i++) { top += 1; scrollTo(scroller, top) }
+    expect(result.current).toBe(true)
   })
 
   it('ignores a tiny wobble back up', () => {

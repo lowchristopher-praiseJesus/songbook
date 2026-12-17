@@ -211,6 +211,20 @@ describe('SongBody inline strum rendering', () => {
     expect(layoutText(container)).toMatch(/^embrace\|/)
   })
 
+  it('counts spaces and punctuation as narrow when deciding whether chords fit', () => {
+    // From "Worthy Is The Lamb" as stored: `Worthy is the [Am]Lamb[G/B],    [C]`.
+    // A comma and four spaces are far narrower than five letters, so G/B
+    // needs extra room or it is drawn on top of the trailing C.
+    const { container } = render(<SongBody sections={lyricLine('Worthy is the Lamb,    ', [
+      { chord: 'Am', position: 14, strum: null },
+      { chord: 'G/B', position: 18, strum: null },
+      { chord: 'C', position: 23, strum: null },
+    ])} />)
+    expect(spacers(container)).toHaveLength(1)
+    // The room goes after the lyric, never inside "Lamb,".
+    expect(layoutText(container)).toMatch(/^Worthy is the Lamb, +\|/)
+  })
+
   it('adds no room when the lyric already separates the chords', () => {
     const { container } = render(<SongBody sections={lyricLine('Thank you for the cross, Lord.', [
       { chord: 'G', position: 0, strum: null },
