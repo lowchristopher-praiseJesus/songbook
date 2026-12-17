@@ -117,6 +117,11 @@ describe('SongHeader capo label legibility', () => {
 })
 
 describe('SongHeader back-to-collection link', () => {
+  it('shows where the song sits in the collection', () => {
+    render(<SongHeader {...baseProps} collectionName="Sunday Worship" collectionPosition="2 of 7" onBackToCollection={vi.fn()} />)
+    expect(screen.getByRole('button', { name: '← Sunday Worship · 2 of 7' })).toBeInTheDocument()
+  })
+
   it('renders a back link with the collection name when collectionName is provided', () => {
     render(<SongHeader {...baseProps} collectionName="Sunday Worship" onBackToCollection={vi.fn()} />)
     expect(screen.getByRole('button', { name: '← Sunday Worship' })).toBeInTheDocument()

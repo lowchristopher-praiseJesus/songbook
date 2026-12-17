@@ -44,6 +44,7 @@ export function SongList({
   fitAvailableHeight,
   shadowRef,
   collectionName = null,
+  collectionPosition = null,
   onBackToCollection,
 }) {
   const transpose = useTranspose(song.sections, song.meta.usesFlats, song.id, getDefaultCapo(song.meta))
@@ -141,6 +142,7 @@ export function SongList({
                   recording={recording}
                   onPanelOpen={() => setPanelOpen(true)}
                   collectionName={collectionName}
+                  collectionPosition={collectionPosition}
                   onBackToCollection={onBackToCollection}
                 />
                 {!lyricsOnly && !hideChordDiagram && (

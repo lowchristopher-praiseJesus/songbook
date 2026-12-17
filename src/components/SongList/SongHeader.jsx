@@ -31,6 +31,7 @@ export function SongHeader({
   recording,
   onPanelOpen,
   collectionName = null,
+  collectionPosition = null,
   onBackToCollection,
 }) {
   const [infoOpen, setInfoOpen] = useState(false)
@@ -60,7 +61,7 @@ export function SongHeader({
           onClick={onBackToCollection}
           className="mt-1 flex items-center gap-1 text-sm text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 transition-colors truncate max-w-full"
         >
-          ← {collectionName}
+          ← {collectionPosition ? `${collectionName} · ${collectionPosition}` : collectionName}
         </button>
       )}
 

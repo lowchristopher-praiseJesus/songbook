@@ -26,7 +26,9 @@ export function SongView({
   fitAvailableHeight,
   shadowRef,
   collectionName = null,
+  collectionPosition = null,
   onBackToCollection,
+  reserveBottomPx = 0,
 }) {
   const [sidebarOpen, setSidebarOpen] = useLocalStorage('songsheet_sections_panel_open', false)
   const [activeIndex, setActiveIndex] = useState(0)
@@ -139,8 +141,13 @@ export function SongView({
             fitAvailableHeight={fitAvailableHeight}
             shadowRef={shadowRef}
             collectionName={collectionName}
+            collectionPosition={collectionPosition}
             onBackToCollection={onBackToCollection}
           />
+          {/* Room under the last line so the phone bottom bar never covers it. */}
+          {!isFit && reserveBottomPx > 0 && (
+            <div aria-hidden="true" data-testid="bottom-bar-reserve" style={{ height: `calc(${reserveBottomPx}px + env(safe-area-inset-bottom, 0px))` }} />
+          )}
         </div>
       </div>
     </div>

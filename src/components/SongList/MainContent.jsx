@@ -22,6 +22,9 @@ import { useScrollSettings } from '../../hooks/useScrollSettings'
 import { useAutoScroll } from '../../hooks/useAutoScroll'
 import { useWakeLock } from '../../hooks/useWakeLock'
 import { useScrollActivity } from '../../hooks/useScrollActivity'
+import { useHideOnScroll } from '../../hooks/useHideOnScroll'
+import { useIsPhoneWidth } from '../../hooks/useIsPhoneWidth'
+import { MobileSongToolbar, MOBILE_TOOLBAR_HEIGHT_PX } from './MobileSongToolbar'
 import { formatDuration } from '../../lib/formatDuration'
 import metronomeIcon from '../../assets/metronome.png'
 import swipeIcon from '../../assets/swipe.png'
@@ -192,6 +195,12 @@ export function MainContent({ onAddToast, lyricsOnly = false, hideChordDiagram =
   // doesn't occlude full-width lyric lines on phones; it stays tappable.
   const mainRef = useRef(null)
   const scrollActive = useScrollActivity(mainRef)
+
+  // Phone bottom bar: slides away while reading down a song, back on scroll
+  // up / end of song / new song. Kept shown while its settings panel is open.
+  const isPhone = useIsPhoneWidth()
+  const [toolbarPanelOpen, setToolbarPanelOpen] = useState(false)
+  const toolbarHidden = useHideOnScroll(mainRef, { enabled: !toolbarPanelOpen, resetKey: activeSongId })
 
   useEffect(() => {
     if (!isScrolling) setSpeedMode(false)
@@ -463,6 +472,8 @@ export function MainContent({ onAddToast, lyricsOnly = false, hideChordDiagram =
                 isFit={false}
                 containerRef={containerRef}
                 collectionName={backCollection?.name ?? null}
+                collectionPosition={inCollection && navOrder.length > 1 && currentIdx >= 0 ? `${currentIdx + 1} of ${navOrder.length}` : null}
+                reserveBottomPx={isPhone ? MOBILE_TOOLBAR_HEIGHT_PX + 16 : 0}
                 onBackToCollection={() => setSelectedCollectionId(activeCollectionId)}
               />
             </div>
@@ -614,7 +625,7 @@ export function MainContent({ onAddToast, lyricsOnly = false, hideChordDiagram =
       {swipeHint && (
         <div
           key={swipeHint.title}
-          className="pointer-events-none fixed bottom-8 left-1/2 -translate-x-1/2
+          className="pointer-events-none fixed bottom-[calc(88px+env(safe-area-inset-bottom,0px))] md:bottom-8 left-1/2 -translate-x-1/2
             px-4 py-2 rounded-full bg-gray-900/80 dark:bg-gray-100/80
             text-white dark:text-gray-900 text-sm font-medium
             animate-[fadeInOut_1.2s_ease-in-out_forwards] z-40 whitespace-nowrap max-w-xs truncate"
@@ -626,7 +637,7 @@ export function MainContent({ onAddToast, lyricsOnly = false, hideChordDiagram =
       {/* Collection swipe indicator (mobile only) — fades after 5s, dismissed on first swipe */}
       {inCollection && swipeHintVisible && (prevEntry || nextEntry) && (
         <div
-          className="pointer-events-none md:hidden fixed bottom-20 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-1 animate-swipe-fade-out"
+          className="pointer-events-none md:hidden fixed bottom-[calc(88px+env(safe-area-inset-bottom,0px))] left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-1 animate-swipe-fade-out"
           onAnimationEnd={() => setSwipeHintVisible(false)}
         >
           <img
@@ -636,15 +647,9 @@ export function MainContent({ onAddToast, lyricsOnly = false, hideChordDiagram =
           />
         </div>
       )}
-      {inCollection && navOrder.length > 1 && (
-        <div className="pointer-events-none md:hidden fixed bottom-4 left-4 z-20
-          text-xs text-gray-400 dark:text-gray-500 font-mono tabular-nums select-none">
-          {currentIdx + 1} / {navOrder.length}
-        </div>
-      )}
 
       {/* Floating controls — grouped pill card */}
-      {activeSong && !isFit && !isCreatingNewAlbum && !activeAlbum && !isCreatingNewCollection && !selectedCollectionId && !editingSongId && !isCreatingNewSong && (
+      {!isPhone && activeSong && !isFit && !isCreatingNewAlbum && !activeAlbum && !isCreatingNewCollection && !selectedCollectionId && !editingSongId && !isCreatingNewSong && (
         <div
           ref={pillRef}
           className={`fixed right-4 z-20 pointer-events-auto transition-opacity duration-300
@@ -793,6 +798,33 @@ export function MainContent({ onAddToast, lyricsOnly = false, hideChordDiagram =
             )}
           </div>
         </div>
+      )}
+
+      {isPhone && activeSong && !isFit && !isCreatingNewAlbum && !activeAlbum && !isCreatingNewCollection && !selectedCollectionId && !editingSongId && !isCreatingNewSong && (
+        <MobileSongToolbar
+          hidden={toolbarHidden}
+          showSongNav={inCollection && navOrder.length > 1}
+          hasPrev={!!prevEntry}
+          hasNext={!!nextEntry}
+          onPrev={goPrev}
+          onNext={goNext}
+          isFit={isFit}
+          onToggleFit={() => setIsFit(f => !f)}
+          canDecreaseFont={fontSize > 12}
+          canIncreaseFont={fontSize < 28}
+          onDecreaseFont={() => onFontSizeChange(Math.max(fontSize - 2, 12))}
+          onIncreaseFont={() => onFontSizeChange(Math.min(fontSize + 2, 28))}
+          isScrolling={isScrolling}
+          scrollDuration={targetDuration}
+          onScrollDurationChange={setTargetDuration}
+          onStartScroll={start}
+          onStopScroll={stop}
+          tempoOn={!!metronomeEnabled}
+          bpm={metronomeBpm}
+          onBpmChange={onMetronomeBpmChange}
+          onToggleTempo={onMetronomeToggle}
+          onPanelChange={setToolbarPanelOpen}
+        />
       )}
 
       {/* Duplicate resolution modal */}
