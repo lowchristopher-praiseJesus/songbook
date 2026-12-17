@@ -1,6 +1,23 @@
 import React from 'react'
 import { COLUMN_GAP_PX, MAX_COLS } from '../../hooks/useFitToScreen'
 
+// Empty room that keeps a wide chord label from running into the next chord.
+function ChordSpacer({ width }) {
+  return <span data-chord-spacer="" className="inline-block" style={{ width: `${width}em` }} />
+}
+
+// Nudges a chord label right of its letter. The wrapper keeps the lyric font,
+// so `em` here is the lyric em the room calculation uses (the label's own font
+// is smaller).
+function ChordShift({ em, children }) {
+  if (!em) return children
+  return (
+    <span data-chord-shift="" className="absolute top-0" style={{ left: `${em}em` }}>
+      {children}
+    </span>
+  )
+}
+
 function ChordedLine({ line, fontSize, fitMode }) {
   const text = line.content
   const chords = line.chords ?? []
@@ -13,37 +30,64 @@ function ChordedLine({ line, fontSize, fitMode }) {
   // Build a position → chord object lookup (includes strum).
   const chordAt = new Map(chords.map((c) => [c.position, c]))
 
-  // A chord label is absolute-positioned, so it only needs reserved width (minWidth)
-  // to avoid colliding with the NEXT chord. When the next chord is far enough away that
-  // the intervening lyric text already provides room, reserving width would instead
-  // split a word (e.g. "belo[Em]ved" → "belo  ved"). So reserve only when the chord
-  // label is wider than the gap of lyric text before the next chord.
+  // A chord label is absolute-positioned above its anchor letter, so it only needs
+  // extra room when it is wider than the lyric text between it and the NEXT chord.
+  // That room must not go on the anchor letter itself: widening one letter splits
+  // the word ("y[Dsus4]ou" → "y      ou"). Instead:
+  //  - if there is a word gap before the next chord, a spacer of just the missing
+  //    width goes in the last such gap, so words stay whole and chords stay aligned;
+  //  - if the next chord is in the same word, its label is nudged right by the
+  //    missing width (slightly off its letter) rather than splitting the word;
+  //  - if the next chord is past the end of the text, the spacer goes after the
+  //    last word, where those trailing chords are drawn.
   const LYRIC_CHAR_EM = 0.5 // approximate width of one proportional lyric character
-  const sortedPositions = chords.map((c) => c.position).sort((a, b) => a - b)
-  function chordNeedsWidth(position, chordText) {
-    // Trailing chords (past lyric text) have no lyric chars providing spacing —
-    // always reserve width so consecutive trailing chords don't overlap.
-    if (position >= text.length) return true
-    const next = sortedPositions.find((p) => p > position)
-    if (next === undefined) return false // nothing to the right to collide with
-    const gapEm = (next - position) * LYRIC_CHAR_EM
-    const chordEm = chordText.length * 0.7 + 0.3
-    return chordEm >= gapEm
+  const chordEmFor = (chordText) => chordText.length * 0.7 + 0.3
+  const sortedChords = [...chords].sort((a, b) => a.position - b.position)
+  // Trailing chords (past lyric text) have no lyric chars providing spacing —
+  // always reserve their full width so consecutive trailing chords don't overlap.
+  const chordNeedsWidth = (position) => position >= text.length
+
+  // char index → spacer width (em) to insert immediately before that index.
+  const spacerBefore = new Map()
+  // char index → how far (em) that chord's label is nudged right of its letter.
+  const labelShift = new Map()
+  for (let ci = 0; ci < sortedChords.length; ci++) {
+    const { position, chord, strum } = sortedChords[ci]
+    const next = sortedChords[ci + 1]
+    if (position >= text.length || !next) continue
+    // Chords past the text are drawn right where the text ends, not at their
+    // column, so the lyric only separates us from them up to the end of the text.
+    const end = Math.min(next.position, text.length)
+    const labelEndEm = (labelShift.get(position) ?? 0) + chordEmFor(chord + (strum || ''))
+    const deficitEm = labelEndEm - (end - position) * LYRIC_CHAR_EM
+    if (deficitEm <= 0) continue
+    const lastSpace = text.lastIndexOf(' ', end - 1)
+    if (lastSpace > position || next.position >= text.length) {
+      const at = lastSpace > position ? lastSpace : end
+      spacerBefore.set(at, (spacerBefore.get(at) ?? 0) + deficitEm)
+    } else {
+      labelShift.set(next.position, deficitEm)
+    }
   }
+  const spacerPart = (at) => ({ type: 'spacer', width: spacerBefore.get(at), key: at })
 
   // Segment the text into word-groups (non-space runs) and spaces.
   // Each word-group is wrapped in white-space:nowrap so that inline-block
   // chord anchors inside a word never create a spurious line-break point
   // between them and the adjacent characters of the same word.
+  // A spacer for index i belongs at the end of the group that ends at i, so it
+  // stays attached to the word before the gap (and wraps with it).
   const groups = []
   let i = 0
   while (i < text.length) {
     if (text[i] === ' ') {
       if (chordAt.has(i)) {
         const c = chordAt.get(i)
-        groups.push({ type: 'word', parts: [{ type: 'chord', chord: c.chord, strum: c.strum, char: ' ', key: i }], key: i })
+        const parts = [{ type: 'chord', chord: c.chord, strum: c.strum, char: ' ', key: i }]
+        if (spacerBefore.has(i + 1)) parts.push(spacerPart(i + 1))
+        groups.push({ type: 'word', parts, key: i })
       } else {
-        groups.push({ type: 'space', key: i })
+        groups.push({ type: 'space', key: i, spacer: spacerBefore.has(i + 1) ? spacerPart(i + 1) : null })
       }
       i++
     } else {
@@ -63,6 +107,7 @@ function ChordedLine({ line, fontSize, fitMode }) {
         i++
       }
       if (buf) parts.push({ type: 'text', text: buf, key: bufStart })
+      if (spacerBefore.has(i)) parts.push(spacerPart(i))
       groups.push({ type: 'word', parts, key: groupStart })
     }
   }
@@ -78,37 +123,46 @@ function ChordedLine({ line, fontSize, fitMode }) {
     <span style={{ whiteSpace: 'pre-wrap' }}>
       {groups.map((group) => {
         if (group.type === 'space') {
-          return <span key={`sp${group.key}`}> </span>
+          return (
+            <span key={`sp${group.key}`}>
+              {' '}
+              {group.spacer && <ChordSpacer width={group.spacer.width} />}
+            </span>
+          )
         }
         return (
           <span key={`w${group.key}`} style={{ whiteSpace: 'nowrap' }}>
             {group.parts.map((part, pi) =>
               part.type === 'text'
                 ? <span key={`t${part.key}`}>{part.text}</span>
+                : part.type === 'spacer'
+                ? <ChordSpacer key={`s${part.key}`} width={part.width} />
                 : (
                   <span
                     key={`c${part.key}`}
                     className="relative inline-block"
                     style={{
                       paddingTop: '1.3em',
-                      // Reserve width only when this chord's label would collide with the next
-                      // chord; otherwise let it overhang the following lyric chars without
-                      // splitting the word. See chordNeedsWidth above.
-                      ...(chordNeedsWidth(part.key, part.chord + (part.strum || ''))
-                        ? { minWidth: `${(part.chord + (part.strum || '')).length * 0.7 + 0.3}em` }
+                      // Only trailing chords (past the lyric) reserve their own width.
+                      // Others overhang the following letters; any room they need comes
+                      // from a ChordSpacer at a word gap. See spacerBefore above.
+                      ...(chordNeedsWidth(part.key)
+                        ? { minWidth: `${chordEmFor(part.chord + (part.strum || ''))}em` }
                         : {}),
                     }}
                   >
-                    <span
-                      className="absolute top-0 left-0 font-bold whitespace-nowrap select-none"
-                      style={fitMode
-                        ? { fontSize: 'max(11px, calc(var(--fit-fs, 16px) + var(--chord-size-offset, -3px)))', lineHeight: 1.2, fontFamily: 'var(--chord-font)', color: 'var(--chord-color-active)' }
-                        : { fontSize: 'max(11px, calc(var(--lyrics-size, 16px) + var(--chord-size-offset, -3px)))', lineHeight: 1.2, fontFamily: 'var(--chord-font)', color: 'var(--chord-color-active)' }
-                      }
-                      aria-hidden="true"
-                    >
-                      {part.chord}{part.strum || ''}
-                    </span>
+                    <ChordShift em={labelShift.get(part.key)}>
+                      <span
+                        className="absolute top-0 left-0 font-bold whitespace-nowrap select-none"
+                        style={fitMode
+                          ? { fontSize: 'max(11px, calc(var(--fit-fs, 16px) + var(--chord-size-offset, -3px)))', lineHeight: 1.2, fontFamily: 'var(--chord-font)', color: 'var(--chord-color-active)' }
+                          : { fontSize: 'max(11px, calc(var(--lyrics-size, 16px) + var(--chord-size-offset, -3px)))', lineHeight: 1.2, fontFamily: 'var(--chord-font)', color: 'var(--chord-color-active)' }
+                        }
+                        aria-hidden="true"
+                      >
+                        {part.chord}{part.strum || ''}
+                      </span>
+                    </ChordShift>
                     {part.char === ' ' ? ' ' : part.char}
                   </span>
                 )

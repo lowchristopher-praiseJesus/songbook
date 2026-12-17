@@ -125,21 +125,99 @@ describe('SongBody inline strum rendering', () => {
     expect(anchors.every(a => a.style.minWidth === '')).toBe(true)
   })
 
-  it('reserves minWidth when a wide chord would collide with the next chord', () => {
-    const sections = [{
-      label: null,
-      lines: [{
-        type: 'lyric',
-        content: 'abcdef',
-        // Dm7 (wide) immediately followed by G one char later → would overlap → reserve
-        chords: [{ chord: 'Dm7', position: 0, strum: null }, { chord: 'G', position: 1, strum: null }],
-        annotation: null,
-      }],
-    }]
-    const { container } = render(<SongBody sections={sections} />)
-    const anchors = chordAnchors(container)
-    // The first (wide) chord must reserve width to clear the next chord.
-    expect(anchors[0].style.minWidth).not.toBe('')
+  // Spacers are the only elements that add width to make room for a wide chord label.
+  function spacers(container) {
+    return [...container.querySelectorAll('[data-chord-spacer]')]
+  }
+
+  // Text of the lyric line as laid out, with each spacer shown as '|'.
+  function layoutText(container) {
+    const line = container.querySelector('.leading-relaxed > span')
+    let out = ''
+    const walk = (node) => {
+      if (node.nodeType === 3) { out += node.textContent; return }
+      if (node.getAttribute?.('aria-hidden') === 'true') return // chord label
+      if (node.hasAttribute?.('data-chord-spacer')) { out += '|'; return }
+      node.childNodes.forEach(walk)
+    }
+    walk(line)
+    return out
+  }
+
+  function lyricLine(content, chords) {
+    return [{ label: null, lines: [{ type: 'lyric', content, chords, annotation: null }] }]
+  }
+
+  function labelShift(container, chordText) {
+    const label = [...container.querySelectorAll('span[aria-hidden="true"]')].find(l => l.textContent === chordText)
+    const shifter = label.closest('[data-chord-shift]')
+    return shifter ? parseFloat(shifter.style.left) : 0
+  }
+
+  it('nudges the next chord right instead of splitting the word when both are in one word', () => {
+    // Dm7 (wide) immediately followed by G one char later in the same word.
+    const { container } = render(<SongBody sections={lyricLine('abcdef', [
+      { chord: 'Dm7', position: 0, strum: null },
+      { chord: 'G', position: 1, strum: null },
+    ])} />)
+    expect(layoutText(container)).toBe('abcdef')
+    expect(labelShift(container, 'G')).toBeGreaterThan(0)
+    expect(labelShift(container, 'Dm7')).toBe(0)
+  })
+
+  it('keeps "embrace" whole with Dsus4 and D on its first and last letters', () => {
+    // From "Worthy Is The Lamb": Dsus4 over the first "e", D over the last "e",
+    // D/F# past the end of the text.
+    const { container } = render(<SongBody sections={lyricLine('Is your forgiveness and embrace.', [
+      { chord: 'Dsus4', position: 24, strum: null },
+      { chord: 'D', position: 30, strum: null },
+      { chord: 'D/F#', position: 33, strum: null },
+    ])} />)
+    // Room after the whole word (the trailing D/F# anchor follows it), none inside.
+    expect(layoutText(container)).toMatch(/^Is your forgiveness and embrace\.\|\s*$/)
+    expect(labelShift(container, 'D')).toBeGreaterThan(0)
+  })
+
+  it('never gives a chord anchor letter extra width (that splits the word)', () => {
+    const { container } = render(<SongBody sections={lyricLine('abcdef', [
+      { chord: 'Dm7', position: 0, strum: null },
+      { chord: 'G', position: 1, strum: null },
+    ])} />)
+    expect(chordAnchors(container).every(a => a.style.minWidth === '')).toBe(true)
+  })
+
+  it('puts the room for a wide mid-word chord at the next word gap, not inside the word', () => {
+    // From "Worthy Is The Lamb": Dsus4 over the "y" of "you", D over "paid".
+    // The label is wider than "you " so room is needed — but "you" must stay whole.
+    const content = 'Thank you for the price you paid.'
+    const { container } = render(<SongBody sections={lyricLine(content, [
+      { chord: 'C', position: 18, strum: null },
+      { chord: 'Dsus4', position: 24, strum: null },
+      { chord: 'D', position: 29, strum: null },
+      { chord: 'G', position: 31, strum: null },
+    ])} />)
+    expect(layoutText(container)).toBe('Thank you for the price you| paid.')
+  })
+
+  it('makes room before chords that sit past the end of the lyric', () => {
+    // From "Worthy Is The Lamb": D over the last letter, D/F# after the text.
+    // D/F# is drawn right where the text ends, so D needs room there or they
+    // run together as "DD/F#".
+    const { container } = render(<SongBody sections={lyricLine('embrace', [
+      { chord: 'D', position: 6, strum: null },
+      { chord: 'D/F#', position: 9, strum: null },
+    ])} />)
+    expect(spacers(container)).toHaveLength(1)
+    expect(layoutText(container)).toMatch(/^embrace\|/)
+  })
+
+  it('adds no room when the lyric already separates the chords', () => {
+    const { container } = render(<SongBody sections={lyricLine('Thank you for the cross, Lord.', [
+      { chord: 'G', position: 0, strum: null },
+      { chord: 'G/B', position: 10, strum: null },
+      { chord: 'C', position: 18, strum: null },
+    ])} />)
+    expect(spacers(container)).toHaveLength(0)
   })
 })
 
