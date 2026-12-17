@@ -220,3 +220,23 @@ describe('SongHeader YouTube control — Firecrawl key present', () => {
     expect(mockOpenYoutubePlayer).toHaveBeenCalledWith('song-1')
   })
 })
+
+describe('SongHeader with chords hidden', () => {
+  it('says chords are hidden and offers to show them', () => {
+    const onShowChords = vi.fn()
+    render(<SongHeader {...baseProps} lyricsOnly onShowChords={onShowChords} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Show chords' }))
+    expect(onShowChords).toHaveBeenCalledTimes(1)
+  })
+
+  it('explains a lyrics-only copy without offering to show chords', () => {
+    render(<SongHeader {...baseProps} lyricsOnly />)
+    expect(screen.getByText('Lyrics-only copy from the sender')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Show chords' })).not.toBeInTheDocument()
+  })
+
+  it('shows no note while chords are on', () => {
+    render(<SongHeader {...baseProps} onShowChords={vi.fn()} />)
+    expect(screen.queryByText('Chords hidden')).not.toBeInTheDocument()
+  })
+})

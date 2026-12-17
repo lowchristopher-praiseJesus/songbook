@@ -27,6 +27,7 @@ export function SongView({
   shadowRef,
   collectionName = null,
   collectionPosition = null,
+  onShowChords = null,
   onBackToCollection,
   reserveBottomPx = 0,
 }) {
@@ -142,6 +143,7 @@ export function SongView({
             shadowRef={shadowRef}
             collectionName={collectionName}
             collectionPosition={collectionPosition}
+            onShowChords={onShowChords}
             onBackToCollection={onBackToCollection}
           />
           {/* Room under the last line so the phone bottom bar never covers it. */}

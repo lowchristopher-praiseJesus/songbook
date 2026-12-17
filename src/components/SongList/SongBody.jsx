@@ -201,6 +201,12 @@ const SongSection = React.forwardRef(function SongSection(
     }
   }
 
+  // With chords hidden, a section of chords only (an intro, a break) would show
+  // nothing under its heading and look like a failed import, so say why.
+  const chordsOnlyHidden = lyricsOnly
+    && lines.some(l => l.type === 'chord' && (l.chords ?? []).length > 0)
+    && !lines.some(l => l.type === 'lyric')
+
   return (
     <div ref={ref} className="mb-8" data-section>
       {section.label && (
@@ -231,6 +237,11 @@ const SongSection = React.forwardRef(function SongSection(
             </span>
           )}
         </h3>
+      )}
+      {chordsOnlyHidden && (
+        <p data-chords-only-hidden className="italic text-gray-500 dark:text-gray-400" style={{ fontSize: fitMode ? 'calc(var(--fit-fs, 16px) * 0.8)' : '0.875rem' }}>
+          Chords only · hidden
+        </p>
       )}
       <div className="space-y-0">
         {lines.map((line, i) => {

@@ -168,3 +168,17 @@ describe('PerformanceModal', () => {
     }
   })
 })
+
+describe('PerformanceModal with chords hidden', () => {
+  it('says chords are hidden and offers to show them', () => {
+    const onShowChords = vi.fn()
+    render(<PerformanceModal song={mockSong} sections={mockSong.sections} lyricsOnly onShowChords={onShowChords} onClose={vi.fn()} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Show chords' }))
+    expect(onShowChords).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows no note while chords are on', () => {
+    render(<PerformanceModal song={mockSong} sections={mockSong.sections} onShowChords={vi.fn()} onClose={vi.fn()} />)
+    expect(screen.queryByRole('button', { name: 'Show chords' })).not.toBeInTheDocument()
+  })
+})

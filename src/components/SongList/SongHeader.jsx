@@ -9,6 +9,7 @@ import {
   ChevronDownIcon,
 } from '@heroicons/react/24/outline'
 import { TransposeControl } from './TransposeControl'
+import { ChordsHiddenNotice } from './ChordsHiddenNotice'
 import { RecorderButton } from '../Recorder/RecorderButton'
 import { checkRecorderSupport } from '../../lib/recorderFeatureDetect'
 import { youtubeSearchUrl } from '../../lib/youtubeSearch'
@@ -33,6 +34,7 @@ export function SongHeader({
   collectionName = null,
   collectionPosition = null,
   onBackToCollection,
+  onShowChords = null,
 }) {
   const [infoOpen, setInfoOpen] = useState(false)
   const openYoutubePlayer = useYoutubePlayerStore(s => s.open)
@@ -64,6 +66,8 @@ export function SongHeader({
           ← {collectionPosition ? `${collectionName} · ${collectionPosition}` : collectionName}
         </button>
       )}
+
+      {lyricsOnly && <ChordsHiddenNotice onShowChords={onShowChords} className="mt-3" />}
 
       {/* Row 1: Music controls (left) + Primary CTAs (right) */}
       <div className="flex items-center justify-between gap-2 mt-3">

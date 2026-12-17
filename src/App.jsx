@@ -35,7 +35,7 @@ export default function App() {
   const activeSong = useLibraryStore(s => s.activeSong)
   const index = useLibraryStore(s => s.index)
   const setIsCreatingNewAlbum = useLibraryStore(s => s.setIsCreatingNewAlbum)
-  const { toasts, addToast } = useToast()
+  const { toasts, addToast, dismissToast } = useToast()
   const [activeSession, setActiveSession] = useState(null) // { code, leaderToken } | null
   const initClient = useSessionStore(s => s.initClient)
   const clearSession = useSessionStore(s => s.clearSession)
@@ -178,6 +178,15 @@ export default function App() {
   function handleToggleLyricsOnly() {
     setSessionLyricsOnly(false)
     setLyricsOnly(!effectiveLyricsOnly)
+  }
+
+  // "Show chords" on a song whose chords the reader hid in Settings. Not
+  // offered when only a lyrics-only share link hid them: that was the sender's
+  // choice (Settings can still turn them back on).
+  function handleShowChords() {
+    setSessionLyricsOnly(false)
+    setLyricsOnly(false)
+    addToast('Chords on for all songs', 'success', { action: { label: 'Undo', onClick: () => setLyricsOnly(true) } })
   }
 
   function handleToggleHideChordDiagram() {
@@ -328,13 +337,13 @@ export default function App() {
                 conductorSync={conductorSync}
                 isAutoClosing={autoClosingSidebar}
               />
-              <MainContent onAddToast={addToast} lyricsOnly={effectiveLyricsOnly} hideChordDiagram={hideChordDiagram} fontSize={fontSize} onFontSizeChange={setFontSize} onImportSuccess={() => { if (window.innerWidth < 768) setSidebarOpen(true) }} onOpenSidebar={() => setSidebarOpen(true)} metronomeEnabled={metronomeEnabled} onMetronomeToggle={() => setMetronomeEnabled(e => !e)} metronomeBpm={metronomeBpm} onMetronomeBpmChange={setMetronomeBpm} maximizeMinFontSize={displaySettings.settings.maximizeMinFontSize} />
+              <MainContent onAddToast={addToast} lyricsOnly={effectiveLyricsOnly} hideChordDiagram={hideChordDiagram} fontSize={fontSize} onFontSizeChange={setFontSize} onImportSuccess={() => { if (window.innerWidth < 768) setSidebarOpen(true) }} onOpenSidebar={() => setSidebarOpen(true)} metronomeEnabled={metronomeEnabled} onMetronomeToggle={() => setMetronomeEnabled(e => !e)} metronomeBpm={metronomeBpm} onMetronomeBpmChange={setMetronomeBpm} maximizeMinFontSize={displaySettings.settings.maximizeMinFontSize} onShowChords={lyricsOnly ? handleShowChords : null} />
             </>
           )}
         </div>
         <div id="turnstile-widget" style={{ display: 'none' }} />
       </div>
-      <ToastContainer toasts={toasts} />
+      <ToastContainer toasts={toasts} onDismiss={dismissToast} />
       {settingsOpen && (
         <SettingsPanel
           onClose={() => setSettingsOpen(false)}

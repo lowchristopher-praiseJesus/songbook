@@ -33,7 +33,7 @@ import { NewAlbumCreator } from '../Album/NewAlbumCreator'
 import { CollectionDetailView } from '../Collection/CollectionDetailView'
 import { NewCollectionCreator } from '../Collection/NewCollectionCreator'
 
-export function MainContent({ onAddToast, lyricsOnly = false, hideChordDiagram = false, fontSize = 16, onFontSizeChange, onImportSuccess, onOpenSidebar, metronomeEnabled, onMetronomeToggle, metronomeBpm = 120, onMetronomeBpmChange, maximizeMinFontSize = 18 }) {
+export function MainContent({ onAddToast, lyricsOnly = false, hideChordDiagram = false, fontSize = 16, onFontSizeChange, onImportSuccess, onOpenSidebar, metronomeEnabled, onMetronomeToggle, metronomeBpm = 120, onMetronomeBpmChange, maximizeMinFontSize = 18, onShowChords = null }) {
   const activeSong = useLibraryStore(s => s.activeSong)
   const activeSongId = useLibraryStore(s => s.activeSongId)
   const index = useLibraryStore(s => s.index)
@@ -473,6 +473,7 @@ export function MainContent({ onAddToast, lyricsOnly = false, hideChordDiagram =
                 containerRef={containerRef}
                 collectionName={backCollection?.name ?? null}
                 collectionPosition={inCollection && navOrder.length > 1 && currentIdx >= 0 ? `${currentIdx + 1} of ${navOrder.length}` : null}
+                onShowChords={onShowChords}
                 reserveBottomPx={isPhone ? MOBILE_TOOLBAR_HEIGHT_PX + 16 : 0}
                 onBackToCollection={() => setSelectedCollectionId(activeCollectionId)}
               />
@@ -844,7 +845,7 @@ export function MainContent({ onAddToast, lyricsOnly = false, hideChordDiagram =
       </Modal>
 
       {performanceSections && activeSong && (
-        <PerformanceModal song={activeSong} sections={performanceSections} navOrder={navOrder} lyricsOnly={lyricsOnly} hideChordDiagram={hideChordDiagram} onClose={handleClosePerformance} />
+        <PerformanceModal song={activeSong} sections={performanceSections} navOrder={navOrder} lyricsOnly={lyricsOnly} onShowChords={onShowChords} hideChordDiagram={hideChordDiagram} onClose={handleClosePerformance} />
       )}
 
       {activeSong && (

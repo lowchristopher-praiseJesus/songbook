@@ -9,8 +9,9 @@ import { useScrollSettings } from '../../hooks/useScrollSettings'
 import { useAutoScroll } from '../../hooks/useAutoScroll'
 import { useWakeLock } from '../../hooks/useWakeLock'
 import { formatDuration } from '../../lib/formatDuration'
+import { ChordsHiddenNotice } from '../SongList/ChordsHiddenNotice'
 
-export function PerformanceModal({ song: initialSong, sections: initialSections, navOrder = [], lyricsOnly = false, hideChordDiagram = false, onClose }) {
+export function PerformanceModal({ song: initialSong, sections: initialSections, navOrder = [], lyricsOnly = false, hideChordDiagram = false, onClose, onShowChords = null }) {
   const selectSong = useLibraryStore(s => s.selectSong)
 
   // Local state so swipe navigation updates both song metadata and content
@@ -124,6 +125,12 @@ export function PerformanceModal({ song: initialSong, sections: initialSections,
           ✕ Exit
         </button>
       </div>
+
+      {lyricsOnly && (
+        <div className="px-6 pt-3">
+          <ChordsHiddenNotice onShowChords={onShowChords} />
+        </div>
+      )}
 
       {/* Chord diagram strip */}
       {!lyricsOnly && !hideChordDiagram && (

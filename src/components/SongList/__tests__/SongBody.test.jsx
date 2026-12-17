@@ -298,3 +298,28 @@ describe('SongBody {highlight:} annotations', () => {
     expect(screen.queryByText('key change')).toBeNull()
   })
 })
+
+describe('SongBody with chords hidden', () => {
+  const chordOnly = (lines) => [{ label: 'Intro', annotation: null, lines }]
+  const chordLine = { type: 'chord', content: '', chords: [{ chord: 'C', position: 0, strum: null }, { chord: 'G', position: 6, strum: null }], annotation: null }
+
+  it('says so when a section has only chords', () => {
+    render(<SongBody sections={chordOnly([chordLine])} lyricsOnly />)
+    expect(screen.getByText('Chords only · hidden')).toBeInTheDocument()
+  })
+
+  it('shows the chords, not the note, when chords are on', () => {
+    render(<SongBody sections={chordOnly([chordLine])} />)
+    expect(screen.queryByText('Chords only · hidden')).not.toBeInTheDocument()
+  })
+
+  it('adds no note to a section that still has lyrics', () => {
+    render(<SongBody sections={chordOnly([chordLine, { type: 'lyric', content: 'O holy night', chords: [], annotation: null }])} lyricsOnly />)
+    expect(screen.queryByText('Chords only · hidden')).not.toBeInTheDocument()
+  })
+
+  it('adds no note to a section with no chords at all', () => {
+    render(<SongBody sections={chordOnly([{ type: 'blank', content: '', chords: [], annotation: null }])} lyricsOnly />)
+    expect(screen.queryByText('Chords only · hidden')).not.toBeInTheDocument()
+  })
+})

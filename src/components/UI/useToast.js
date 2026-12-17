@@ -11,14 +11,23 @@ export function useToast() {
     }
   }, [])
 
-  const addToast = useCallback((message, type = 'error') => {
+  const dismissToast = useCallback((id) => {
+    clearTimeout(timersRef.current[id])
+    delete timersRef.current[id]
+    setToasts(t => t.filter(x => x.id !== id))
+  }, [])
+
+  // options.action = { label, onClick } adds a button (e.g. Undo); such a
+  // toast stays up longer so there is time to reach it.
+  const addToast = useCallback((message, type = 'error', options = {}) => {
     const id = Date.now()
-    setToasts(t => [...t, { id, message, type }])
+    const action = options.action ?? null
+    setToasts(t => [...t, { id, message, type, action }])
     timersRef.current[id] = setTimeout(() => {
       setToasts(t => t.filter(x => x.id !== id))
       delete timersRef.current[id]
-    }, 4000)
+    }, action ? 7000 : 4000)
   }, [])
 
-  return { toasts, addToast }
+  return { toasts, addToast, dismissToast }
 }
